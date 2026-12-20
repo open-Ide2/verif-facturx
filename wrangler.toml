@@ -1,0 +1,17 @@
+name = "verif-facturx"
+main = "src/worker.ts"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+RATE_LIMIT_MAX = "60"
+RATE_LIMIT_WINDOW_MS = "60000"
+
+[[kv_namespaces]]
+binding = "STATS_KV"
+id = "fa6c25cd10f04b39a3e3749d3f0c444f"

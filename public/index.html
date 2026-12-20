@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verif Factur-X &amp; UBL — Validateur EN 16931 / France 2026 + API &amp; MCP</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { margin: 0 0 8px; font-size: 1.9rem; }
+    .sub { color: var(--muted); margin: 0 0 24px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .drop { border: 2px dashed var(--border); border-radius: 10px; padding: 24px; text-align: center; cursor: pointer; transition: border-color .15s; }
+    .drop:hover, .drop.drag { border-color: var(--accent); }
+    textarea { width: 100%; min-height: 150px; background: #0b1220; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; margin-top: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+    button { background: var(--accent); color: #0b1220; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    button:hover { opacity: .9; }
+    label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); cursor: pointer; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+    .badge.ok { background: rgba(34,197,94,.2); color: var(--ok); }
+    .badge.err { background: rgba(239,68,68,.2); color: var(--err); }
+    .badge.warn { background: rgba(245,158,11,.2); color: var(--warn); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+    .kpi { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .kpi .k { font-size: 12px; color: var(--muted); }
+    .kpi .v { font-size: 1.1rem; font-weight: 700; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    pre { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 12px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Verif Factur-X &amp; UBL</h1>
+    <p class="sub">Validateur EN 16931 + mentions France 2026 (PDF/A-3 Factur-X, XML CII, UBL 2.1) — API REST &amp; serveur MCP natif.</p>
+
+    <section class="card">
+      <div id="drop" class="drop">
+        <strong>Glissez un fichier Factur-X (.pdf) ou XML (.xml) ici</strong><br/>
+        <span style="color:var(--muted);font-size:13px">ou cliquez pour choisir un fichier (traitement instantane, aucun stockage)</span>
+        <input id="fileInput" type="file" accept=".pdf,.xml" class="hidden" />
+      </div>
+      <textarea id="xmlInput" placeholder="Ou collez directement votre XML Factur-X (CII) ou UBL 2.1 ici..."></textarea>
+      <div class="row">
+        <button id="btnValidate">Valider la facture</button>
+        <button id="btnSampleCii" class="secondary">Exemple Factur-X CII</button>
+        <button id="btnSampleUbl" class="secondary">Exemple UBL 2.1</button>
+        <label class="chk"><input id="chkLive" type="checkbox" /> Verifier SIRET en direct (SIRENE data.gouv.fr)</label>
+      </div>
+    </section>
+
+    <section id="resultCard" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <span id="statusBadge" class="badge"></span>
+          <strong id="profileText" style="margin-left:10px"></strong>
+        </div>
+        <div id="scoreText" style="font-weight:700"></div>
+      </div>
+      <div id="kpis" class="grid"></div>
+      <div id="issuesWrap"></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0;font-size:1.1rem">Integration Agents IA (MCP) &amp; API REST</h2>
+      <pre id="mcpSnippet"></pre>
+      <p style="margin:10px 0 0;font-size:13px;color:var(--muted)">Code source &amp; documentation : <a href="https://github.com/open-Ide2/verif-facturx" target="_blank" rel="noopener" style="color:var(--accent)">github.com/open-Ide2/verif-facturx</a> · Registre MCP : <code>io.github.open-Ide2/verif-facturx</code></p>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0;font-size:1.1rem">Besoin d'une cle API Pro (volume, SLA, batch) ?</h2>
+      <p style="margin:0 0 12px;font-size:14px;color:var(--muted)">Acces public limite a 60 req/min. Laissez votre e-mail pour obtenir une cle API dediee (volume eleve, webhooks, support integration ERP/MCP).</p>
+      <form id="proLeadForm" class="row" style="margin-top:0">
+        <input id="leadEmail" type="email" required placeholder="vous@entreprise.fr" style="flex:1;min-width:220px;background:#0b1220;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:14px" />
+        <select id="leadVolume" style="background:#0b1220;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:14px">
+          <option value="mcp-agent">Integration Agent IA / MCP</option>
+          <option value="lt-5k">&lt; 5 000 factures / mois</option>
+          <option value="5k-50k">5 000 - 50 000 / mois</option>
+          <option value="gt-50k">&gt; 50 000 / mois</option>
+        </select>
+        <input id="leadUseCase" type="text" maxlength="240" placeholder="Cas d'usage (optionnel)" style="flex:1;min-width:180px;background:#0b1220;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:14px" />
+        <button type="submit">Demander un acces Pro</button>
+      </form>
+      <p id="leadStatus" style="margin:10px 0 0;font-size:13px" class="hidden"></p>
+    </section>
+  </main>
+  <script>
+    const drop = document.getElementById('drop');
+    const fileInput = document.getElementById('fileInput');
+    const xmlInput = document.getElementById('xmlInput');
+    const chkLive = document.getElementById('chkLive');
+    const resultCard = document.getElementById('resultCard');
+    const statusBadge = document.getElementById('statusBadge');
+    const profileText = document.getElementById('profileText');
+    const scoreText = document.getElementById('scoreText');
+    const kpis = document.getElementById('kpis');
+    const issuesWrap = document.getElementById('issuesWrap');
+    const origin = window.location.origin;
+
+    document.getElementById('mcpSnippet').textContent =
+      '# Serveur MCP Streamable HTTP
+' +
+      'POST ' + origin + '/mcp
+' +
+      'Card: ' + origin + '/.well-known/mcp/server-card.json
+
+' +
+      '# API REST (XML ou PDF)
+' +
+      'curl -X POST ' + origin + '/api/validate -H "Content-Type: application/xml" --data-binary @facture.xml';
+
+    drop.addEventListener('click', () => fileInput.click());
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      drop.classList.remove('drag');
+      if (e.dataTransfer.files[0]) validateFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) validateFile(fileInput.files[0]);
+    });
+
+    async function validateFile(file) {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('verify_siret_live', chkLive.checked ? 'true' : 'false');
+      const res = await fetch('/api/validate', { method: 'POST', body: fd });
+      renderResult(await res.json());
+    }
+
+    document.getElementById('btnValidate').addEventListener('click', async () => {
+      const xml = xmlInput.value.trim();
+      if (!xml) return alert('Collez un XML ou deposez un fichier PDF/XML.');
+      const res = await fetch('/api/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ xml, verify_siret_live: chkLive.checked }),
+      });
+      renderResult(await res.json());
+    });
+
+    async function loadSample(fmt) {
+      const res = await fetch('/api/sample?format=' + fmt);
+      const data = await res.json();
+      xmlInput.value = data.xml || '';
+    }
+    document.getElementById('btnSampleCii').addEventListener('click', () => loadSample('cii'));
+    document.getElementById('btnSampleUbl').addEventListener('click', () => loadSample('ubl'));
+
+    const proLeadForm = document.getElementById('proLeadForm');
+    const leadStatus = document.getElementById('leadStatus');
+    proLeadForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      leadStatus.classList.remove('hidden');
+      leadStatus.style.color = 'var(--muted)';
+      leadStatus.textContent = 'Envoi en cours...';
+      try {
+        const res = await fetch('/api/pro-lead', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('leadEmail').value.trim(),
+            volume: document.getElementById('leadVolume').value,
+            use_case: document.getElementById('leadUseCase').value.trim(),
+            source: 'web-ui',
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          leadStatus.style.color = 'var(--ok)';
+          leadStatus.textContent = data.message || 'Demande enregistree.';
+          proLeadForm.reset();
+        } else {
+          leadStatus.style.color = 'var(--err)';
+          leadStatus.textContent = data.error || 'Erreur lors de l envoi.';
+        }
+      } catch {
+        leadStatus.style.color = 'var(--err)';
+        leadStatus.textContent = 'Erreur reseau. Reessayez.';
+      }
+    });
+
+    function renderResult(r) {
+      resultCard.classList.remove('hidden');
+      if (r.error) {
+        statusBadge.className = 'badge err';
+        statusBadge.textContent = 'ERREUR';
+        profileText.textContent = r.error;
+        scoreText.textContent = '';
+        kpis.innerHTML = '';
+        issuesWrap.innerHTML = '';
+        return;
+      }
+      statusBadge.className = 'badge ' + (r.valid ? 'ok' : 'err');
+      statusBadge.textContent = r.valid ? 'CONFORME' : 'NON CONFORME';
+      profileText.textContent = r.format + ' — ' + r.profile;
+      scoreText.textContent = 'Score : ' + r.score + ' / 100 (' + r.summary.checksRun + ' controles)';
+      const inv = r.invoice || {};
+      const t = inv.totals || {};
+      const cur = inv.currency || 'EUR';
+      const cards = [
+        ['N° Facture', inv.invoiceNumber || '—'],
+        ['Date', inv.issueDate || '—'],
+        ['Vendeur', (inv.seller && inv.seller.name) || '—'],
+        ['Acheteur', (inv.buyer && inv.buyer.name) || '—'],
+        ['Total HT', t.taxBasisTotal !== undefined ? t.taxBasisTotal.toFixed(2) + ' ' + cur : '—'],
+        ['TVA', t.taxTotal !== undefined ? t.taxTotal.toFixed(2) + ' ' + cur : '—'],
+        ['Total TTC', t.grandTotal !== undefined ? t.grandTotal.toFixed(2) + ' ' + cur : '—'],
+      ];
+      kpis.innerHTML = cards.map(([k, v]) => '<div class="kpi"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>').join('');
+      if (!r.issues || r.issues.length === 0) {
+        issuesWrap.innerHTML = '<p style="color:var(--ok);font-weight:600">Aucune anomalie detectee.</p>';
+      } else {
+        const rows = r.issues.map((i) => '<tr><td><span class="badge ' + (i.severity === 'error' ? 'err' : 'warn') + '">' + i.code + '</span></td><td>' + i.message + (i.expected ? ' (attendu: ' + i.expected + ', trouve: ' + i.actual + ')' : '') + '</td></tr>').join('');
+        issuesWrap.innerHTML = '<table><thead><tr><th>Regle</th><th>Detail</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      }
+    }
+  </script>
+</body>
+</html>
